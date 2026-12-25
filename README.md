@@ -24,6 +24,7 @@ PostgreSQL      Redis       Groq API
 
 - **Single deployable (`uvicorn app.main:app`)**: HTTP API and async background worker run cleanly separated via PostgreSQL Transactional Outbox + Redis Streams (`ENABLE_WORKER=true`, toggleable on extra API replicas).
 - **Render Free-tier resilient**: Uses capped Redis Streams (`MAXLEN ~ 2000`) to fit inside Render's free 25 MB Key Value (Valkey) tier. Because Postgres is the durable source of truth, the recovery sweeper rebuilds every pending dispatch and expires timed-out offers even if Redis restarts.
+- **Deep dive**: See [ARCHITECTURE.md](ARCHITECTURE.md) for Mermaid diagrams, concurrency invariants, transactional outbox flow, Redis key layout, and horizontal scaling notes.
 
 ## Required Contract & Test Hooks
 
@@ -85,12 +86,3 @@ python scripts/simulate.py --base-url http://localhost:8000 --riders 100 --order
 5. Migrations run automatically on startup under a PostgreSQL advisory lock.
 
 > **Free-tier caveat:** Render's free web service spins down after 15 minutes of inactivity (first request wakes it in ~30–60s), and free Postgres expires after 30 days. Hit `/health` to warm it before running automated checks or live demos.
-
-## Walkthrough Q&A
-
-1. **How do you prevent double assignment (and over-capacity)?**
-   Three layers: (a) Partial unique index `uniq_active_offer_per_order` allows at most one `PENDING` or `ACCEPTED` offer per order. (b) Offer acceptance runs inside one PostgreSQL transaction locking `orders` → `riders` (consistent global order prevents deadlocks), checking `rider_id IS NULL AND status = 'READY'`, `status = 'PENDING' AND expires_at > NOW()`, and atomically incrementing `active_orders_count WHERE active_orders_count < capacity`. (c) Table constraint `CHECK (active_orders_count <= capacity)` guarantees invariants even under bugs.
-2. **What happens when a rider accepts after the 30-second timeout?**
-   Two independent guards: the 1s sweeper marks expired offers `EXPIRED` and re-enqueues the next nearest rider; **and** even if the sweeper lags, the accept `UPDATE` enforces `expires_at > NOW()` using the PostgreSQL server clock, returning `410 Gone` (`OFFER_EXPIRED`) so a late accept never steals the order.
-3. **How do location writes scale?**
-   `POST /api/riders/:id/location` hits only Redis in a single pipeline (`GEOADD` + `SET EX 60` + `HSET` + capped `XADD` flush stream) — idle riders execute **zero** synchronous PostgreSQL writes per 5s ping. History is batch-flushed every 15s, active order routes are cached in Redis hashes, and SSE updates fan out via Redis Pub/Sub across stateless API nodes.
