@@ -1,0 +1,56 @@
+services:
+  # Free Redis-compatible Key Value (Valkey) — 25 MB RAM, 50 connections, no monthly cmd cap.
+  # Outbox + PostgreSQL sweeper recovers automatically if free Key Value restarts.
+  - type: keyvalue
+    name: tomato-live-redis
+    plan: free
+    region: oregon
+    maxmemoryPolicy: noeviction
+    ipAllowList: [] # Private network only (accessible from services in the same Render region).
+
+  # Single deployable: FastAPI HTTP API + async Redis Streams dispatch worker + outbox relay.
+  - type: web
+    name: tomato-live-api
+    runtime: python
+    plan: free
+    region: oregon
+    healthCheckPath: /health
+    buildCommand: pip install --no-cache-dir -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tomato-live-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: tomato-live-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        value: whsec_aiopen_r2_test
+      - key: ENABLE_EVAL_HOOKS
+        value: "true"
+      - key: ENABLE_WORKER
+        value: "true"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: GROQ_API_KEY
+        sync: false
+
+databases:
+  - name: tomato-live-db
+    plan: free
+    region: oregon
+    databaseName: tomato_live
+    user: tomato
