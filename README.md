@@ -39,7 +39,7 @@ PostgreSQL      Redis       Groq API
 | `POST /api/riders/:id/offers/:offerId/reject` | Matching Rider / Admin | Declines offer and immediately triggers next nearest rider |
 | `GET /api/orders/:id/track` | Owner / Rider / Admin (Bearer or `?token=`) | **SSE** stream emitting `snapshot`, `order.status_changed`, `dispatch.offered`, `order.assigned`, `rider.location`, and `: ping` heartbeats |
 | `POST /api/payments/webhook` | `X-Signature: t=<unix>,v1=<hex>` | Raw-body HMAC-SHA256 (`whsec_aiopen_r2_test`), ±300s replay window, idempotent `webhook_events` PK, exact amount check |
-| `POST /api/support/ask` | Customer / Admin | Groq tool-calling (`llama-3.3-70b-versatile`) grounded strictly in DB/Redis tools + ops delay classification |
+| `POST /api/support/ask` | Customer / Admin | Groq tool-calling (`openai/gpt-oss-120b`) grounded strictly in DB/Redis tools + ops delay classification |
 | `GET /docs` | Public | Interactive OpenAPI 3.1 Swagger UI |
 
 Additional endpoints: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `GET /api/orders/:id/history`, `GET /api/riders/:id`, `GET /api/ops/overview`, `GET /api/ops/delays`, `GET /api/ops/surge`, `GET /health`, `GET /ready`.

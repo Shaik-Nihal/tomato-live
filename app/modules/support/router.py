@@ -365,7 +365,7 @@ async def ask_support(
                     tools=_TOOLS,
                     tool_choice="auto",
                     temperature=0.0,
-                    max_tokens=512,
+                    max_tokens=1024,
                 )
                 msg = completion.choices[0].message
                 if msg.tool_calls:

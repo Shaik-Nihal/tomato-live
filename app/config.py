@@ -52,7 +52,7 @@ class Settings(BaseSettings):
 
     # Groq AI support (M7)
     groq_api_key: str | None = None
-    groq_model: str = "llama-3.3-70b-versatile"
+    groq_model: str = "openai/gpt-oss-120b"
     groq_timeout_seconds: float = 20.0
 
     @field_validator("database_url", mode="before")
